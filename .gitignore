@@ -12,10 +12,13 @@ cdk.out/
 cdk.context.json
 cdk-outputs.json
 
-# Compiled JavaScript files
+# Compiled JavaScript files (CDK TypeScript output)
 *.js
 *.js.map
 *.d.ts
+
+# But keep the pre-built React frontend assets (needed for S3 upload)
+!helpers/frontend/build/**
 
 # TypeScript cache
 *.tsbuildinfo
