@@ -25,15 +25,6 @@ export class FlaskAppStack extends cdk.Stack {
   constructor(scope: Construct, id: string, props: FlaskAppStackProps) {
     super(scope, id, props);
 
-    // Parameter for EC2 AMI ID
-    const amiIdParameter = new cdk.CfnParameter(this, "EC2AmiId", {
-      type: "String",
-      default: "ami-0b6c6ebed2801a5cb",
-      description: "AMI ID for EC2 instance (Ubuntu 24.04 LTS)",
-      allowedPattern: "^ami-[0-9a-f]{8,17}$",
-      constraintDescription: "Must be a valid AMI ID (ami-xxxxxxxxx)",
-    });
-
     // Create EC2 security group
     this.ec2SecurityGroup = this.createEc2SecurityGroup(props.vpc);
 
@@ -48,7 +39,6 @@ export class FlaskAppStack extends cdk.Stack {
     // Create EC2 instance
     const { instance, role } = this.createEc2Instance(
       props.vpc,
-      amiIdParameter,
       props
     );
     this.ec2Instance = instance;
@@ -100,7 +90,6 @@ export class FlaskAppStack extends cdk.Stack {
 
   private createEc2Instance(
     vpc: ec2.IVpc,
-    amiIdParameter: cdk.CfnParameter,
     props: FlaskAppStackProps
   ): { instance: ec2.Instance; role: iam.Role } {
     // Create IAM role for EC2 instance
@@ -126,10 +115,11 @@ export class FlaskAppStack extends cdk.Stack {
       })
     );
 
-    // Use specified Ubuntu 24.04 LTS AMI
-    const ubuntuImage = ec2.MachineImage.genericLinux({
-      [this.region]: amiIdParameter.valueAsString,
-    });
+    // Use latest Ubuntu 24.04 LTS AMI from SSM Parameter Store (auto-resolves per region)
+    const ubuntuImage = ec2.MachineImage.fromSsmParameter(
+      "/aws/service/canonical/ubuntu/server/24.04/stable/current/amd64/hvm/ebs-gp3/ami-id",
+      { os: ec2.OperatingSystemType.LINUX }
+    );
 
     // User data script to download from S3 and setup systemd service
     const userData = ec2.UserData.forLinux();
