@@ -1,93 +1,173 @@
-# sample-sagemaker-mlflow-embedded-ui
+# Sample: Embedded Amazon SageMaker Managed MLflow UI
 
+A custom React web application with the Amazon SageMaker managed MLflow tracking UI embedded via iframe. A Flask reverse proxy running on Amazon EC2 authenticates all requests to the SageMaker MLflow endpoint using AWS Signature Version 4 (SigV4) signing, enabling transparent access to both the MLflow UI and REST APIs.
 
+The entire infrastructure is provisioned using AWS CDK in TypeScript, deploying four stacks: networking (VPC), SageMaker domain, MLflow resources (IAM role and S3 bucket), and the Flask application with an Application Load Balancer (ALB). The serverless MLflow App is created via the AWS CLI as part of an automated deployment script.
 
-## Getting started
-
-To make it easy for you to get started with GitLab, here's a list of recommended next steps.
-
-Already a pro? Just edit this README.md and make it your own. Want to make it easy? [Use the template at the bottom](#editing-this-readme)!
-
-## Add your files
-
-- [ ] [Create](https://docs.gitlab.com/ee/user/project/repository/web_editor.html#create-a-file) or [upload](https://docs.gitlab.com/ee/user/project/repository/web_editor.html#upload-a-file) files
-- [ ] [Add files using the command line](https://docs.gitlab.com/topics/git/add_files/#add-files-to-a-git-repository) or push an existing Git repository with the following command:
+## Architecture
 
 ```
-cd existing_repo
-git remote add origin https://code.aws.dev/proserve/sagemaker-mlflow/sample-sagemaker-mlflow-embedded-ui.git
-git branch -M main
-git push -uf origin main
+                    ┌─────────────────────────────────────────────────┐
+                    │                    AWS Cloud                     │
+                    │                                                  │
+  Users ──HTTP──▶  │  ┌─────────┐    ┌──────────────────────────┐    │
+                    │  │   ALB   │───▶│   EC2 (Private Subnet)   │    │
+                    │  │ (Public)│    │                          │    │
+                    │  └─────────┘    │  ┌────────────────────┐  │    │
+                    │                 │  │   Flask Proxy       │  │    │
+                    │                 │  │   (SigV4 Signing)   │──┼────┼──▶ Serverless
+                    │                 │  └────────────────────┘  │    │    MLflow App
+                    │                 │  ┌────────────────────┐  │    │
+                    │                 │  │   React Frontend   │  │    │
+                    │                 │  │   (Static Build)   │  │    │
+                    │                 │  └────────────────────┘  │    │
+                    │                 └──────────────────────────┘    │
+                    │                                                  │
+                    │  ┌──────────────┐  ┌─────────────────────────┐  │
+                    │  │  SageMaker   │  │   S3 Buckets            │  │
+                    │  │  Domain      │  │   - MLflow Artifacts    │  │
+                    │  └──────────────┘  │   - Helper Scripts      │  │
+                    │                    └─────────────────────────┘  │
+                    │  ┌──────────────┐                                │
+                    │  │  Serverless  │                                │
+                    │  │  MLflow App  │                                │
+                    │  └──────────────┘                                │
+                    └─────────────────────────────────────────────────┘
 ```
 
-## Integrate with your tools
+## Prerequisites
 
-- [ ] [Set up project integrations](https://code.aws.dev/proserve/sagemaker-mlflow/sample-sagemaker-mlflow-embedded-ui/-/settings/integrations)
+- AWS account with sufficient IAM permissions
+- AWS CLI v2.34.5 or later (required for `create-mlflow-app` commands)
+- AWS CDK v2 installed and bootstrapped (`cdk bootstrap`)
+- Node.js 18.x or later
+- Python 3.13 or later (locally, for deployment script JSON parsing)
 
-## Collaborate with your team
+## Project Structure
 
-- [ ] [Invite team members and collaborators](https://docs.gitlab.com/ee/user/project/members/)
-- [ ] [Create a new merge request](https://docs.gitlab.com/ee/user/project/merge_requests/creating_merge_requests.html)
-- [ ] [Automatically close issues from merge requests](https://docs.gitlab.com/ee/user/project/issues/managing_issues.html#closing-issues-automatically)
-- [ ] [Enable merge request approvals](https://docs.gitlab.com/ee/user/project/merge_requests/approvals/)
-- [ ] [Set auto-merge](https://docs.gitlab.com/user/project/merge_requests/auto_merge/)
+```
+├── bin/app.ts                      # CDK app entry point
+├── lib/
+│   ├── networking-stack.ts         # VPC, subnets, NAT gateway, VPC endpoints
+│   ├── sagemaker-domain-stack.ts   # SageMaker domain and execution role
+│   ├── managed-mlflow-stack.ts     # MLflow IAM role and S3 artifacts bucket
+│   └── flask-app-stack.ts         # EC2, ALB, IAM roles, S3 helper upload
+├── helpers/
+│   ├── app/
+│   │   ├── main.py                # Flask reverse proxy with SigV4 signing
+│   │   ├── aws_utils.py           # SigV4 signing utilities
+│   │   └── requirements.txt       # Python dependencies
+│   ├── frontend/
+│   │   ├── src/App.js             # React app with MLflow iframe
+│   │   ├── build/                 # Pre-built React static files
+│   │   └── package.json           # React dependencies
+│   ├── install_python13.sh        # Python 3.13 installer for EC2
+│   ├── setup_mlflow_proxy_app.sh  # Flask app setup script for EC2
+│   └── mlflowproxy.service        # systemd service definition
+├── deploy.sh                       # Automated deployment script
+├── cleanup.sh                      # Automated teardown script
+└── APG_DRAFT.md                    # Detailed APG pattern documentation
+```
 
-## Test and Deploy
+## Deployment
 
-Use the built-in continuous integration in GitLab.
+### 1. Install CDK dependencies
 
-- [ ] [Get started with GitLab CI/CD](https://docs.gitlab.com/ee/ci/quick_start/)
-- [ ] [Analyze your code for known vulnerabilities with Static Application Security Testing (SAST)](https://docs.gitlab.com/ee/user/application_security/sast/)
-- [ ] [Deploy to Kubernetes, Amazon EC2, or Amazon ECS using Auto Deploy](https://docs.gitlab.com/ee/topics/autodevops/requirements.html)
-- [ ] [Use pull-based deployments for improved Kubernetes management](https://docs.gitlab.com/ee/user/clusters/agent/)
-- [ ] [Set up protected environments](https://docs.gitlab.com/ee/ci/environments/protected_environments.html)
+```bash
+npm install
+```
 
-***
+### 2. Pre-build the React frontend
 
-# Editing this README
+```bash
+cd helpers/frontend
+npm install
+npm run build
+cd ../..
+```
 
-When you're ready to make this README your own, just edit this file and use the handy template below (or feel free to structure it however you want - this is just a starting point!). Thanks to [makeareadme.com](https://www.makeareadme.com/) for this template.
+### 3. Set environment variables
 
-## Suggestions for a good README
+```bash
+export CDK_DEFAULT_ACCOUNT=<your-aws-account-id>
+export CDK_DEFAULT_REGION=<your-aws-region>
+```
 
-Every project is different, so consider which of these sections apply to yours. The sections used in the template are suggestions for most open source projects. Also keep in mind that while a README can be too long and detailed, too long is better than too short. If you think your README is too long, consider utilizing another form of documentation rather than cutting out information.
+### 4. Run the deployment script
 
-## Name
-Choose a self-explaining name for your project.
+```bash
+bash deploy.sh
+```
 
-## Description
-Let people know what your project can do specifically. Provide context and add a link to any reference visitors might be unfamiliar with. A list of Features or a Background subsection can also be added here. If there are alternatives to your project, this is a good place to list differentiating factors.
+This single script:
+1. Deploys the networking, SageMaker domain, and MLflow resources stacks via CDK
+2. Creates the serverless MLflow App via `aws sagemaker create-mlflow-app`
+3. Deploys the Flask App stack with the MLflow App ARN passed as CDK context
 
-## Badges
-On some READMEs, you may see small images that convey metadata, such as whether or not all the tests are passing for the project. You can use Shields to add some to your README. Many services also have instructions for adding a badge.
+Note the ALB URL from the output.
 
-## Visuals
-Depending on what you are making, it can be a good idea to include screenshots or even a video (you'll frequently see GIFs rather than actual videos). Tools like ttygif can help, but check out Asciinema for a more sophisticated method.
+### 5. Set up the application on EC2
 
-## Installation
-Within a particular ecosystem, there may be a common way of installing things, such as using Yarn, NuGet, or Homebrew. However, consider the possibility that whoever is reading your README is a novice and would like more guidance. Listing specific steps helps remove ambiguity and gets people to using your project as quickly as possible. If it only runs in a specific context like a particular programming language version or operating system or has dependencies that have to be installed manually, also add a Requirements subsection.
+Connect to the EC2 instance via AWS Systems Manager Session Manager, then run:
 
-## Usage
-Use examples liberally, and show the expected output if you can. It's helpful to have inline the smallest example of usage that you can demonstrate, while providing links to more sophisticated examples if they are too long to reasonably include in the README.
+```bash
+sudo bash /root/install_python13.sh
+sudo bash /root/setup_mlflow_proxy_app.sh
+```
 
-## Support
-Tell people where they can go to for help. It can be any combination of an issue tracker, a chat room, an email address, etc.
+### 6. Verify
 
-## Roadmap
-If you have ideas for releases in the future, it is a good idea to list them in the README.
+Open the ALB URL in your browser. You should be redirected to `/app`, showing the React dashboard with the MLflow UI embedded in an iframe.
 
-## Contributing
-State if you are open to contributions and what your requirements are for accepting them.
+Test the health endpoint:
+```bash
+curl http://<ALB-URL>/health
+```
 
-For people who want to make changes to your project, it's helpful to have some documentation on how to get started. Perhaps there is a script that they should run or some environment variables that they need to set. Make these steps explicit. These instructions could also be useful to your future self.
+## Testing MLflow APIs
 
-You can also document commands to lint the code or run tests. These steps help to ensure high code quality and reduce the likelihood that the changes inadvertently break something. Having instructions for running tests is especially helpful if it requires external setup, such as starting a Selenium server for testing in a browser.
+Create an experiment through the proxy:
 
-## Authors and acknowledgment
-Show your appreciation to those who have contributed to the project.
+```bash
+curl -X POST http://<ALB-URL>/api/2.0/mlflow/experiments/create \
+  -H "Content-Type: application/json" \
+  -d '{"name": "my-first-experiment"}'
+```
+
+## Cleanup
+
+```bash
+bash cleanup.sh
+```
+
+This destroys all CDK stacks in the correct order and deletes the serverless MLflow App. The MLflow artifacts S3 bucket has a RETAIN policy and must be manually deleted if no longer needed.
+
+## Key Technical Details
+
+- **SigV4 signing**: The Flask proxy signs requests with service name `sagemaker` and includes the `x-sm-mlflow-app-arn` header
+- **MLflow endpoint**: `https://mlflow.sagemaker.<region>.app.aws`
+- **IAM**: Least-privilege roles — EC2 instance role assumes a dedicated `FlaskMlflowRole` for MLflow API access
+- **Iframe embedding**: The proxy strips `X-Frame-Options` and gzip-related headers from upstream responses
+- **VPC endpoints**: Included for SageMaker API, STS, S3, CloudWatch, ECR, and KMS
+
+## Troubleshooting
+
+| Issue | Solution |
+|-------|----------|
+| `deploy.sh` fails at MLflow App creation | Ensure AWS CLI v2.34.5+ is installed (`aws --version`) |
+| ALB returns 502 Bad Gateway | Check Flask service: `systemctl status mlflowproxy` on the EC2 instance |
+| MLflow UI shows blank page | Verify gzip headers are stripped in `main.py` |
+| MLflow REST API returns 403 | Check SigV4 service name is `sagemaker` in `aws_utils.py` |
+| Stack deletion fails | Check CloudWatch logs for the VPC cleanup Lambda function |
+
+For detailed documentation, see [APG_DRAFT.md](APG_DRAFT.md).
+
+## Security Considerations
+
+- The ALB is deployed with HTTP (port 80). For production, add HTTPS with an SSL/TLS certificate.
+- No authentication is configured on the ALB. For production, integrate with your SSO provider using ALB authentication with Amazon Cognito or OIDC.
+- The EC2 instance runs in a private subnet with no direct internet access.
 
 ## License
-For open source projects, say how it is licensed.
 
-## Project status
-If you have run out of energy or time for your project, put a note at the top of the README saying that development has slowed down or stopped completely. Someone may choose to fork your project or volunteer to step in as a maintainer or owner, allowing your project to keep going. You can also make an explicit request for maintainers.
+This project is licensed under the MIT-0 License. See the LICENSE file for details.
