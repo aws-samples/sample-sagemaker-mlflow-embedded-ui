@@ -1,0 +1,19 @@
+[Unit]
+Description=Flask App Service
+After=network.target
+
+[Service]
+User=root
+WorkingDirectory=/root/mlflow
+Environment="PATH=/root/mlflow/app/.venv/bin"
+ExecStart=/root/mlflow/app/.venv/bin/gunicorn -w 4 -b 0.0.0.0:5000 app.main:app
+
+Environment="SM_MLFLOW_ROLE_ARN=<SM_MLFLOW_ROLE_ARN_VALUE>"
+Environment="SM_MLFLOW_SESSION_NAME=BOTO3_SESSION_MLFLOW"
+Environment="SM_MLFLOW_AWS_REGION=<SM_MLFLOW_AWS_REGION_VALUE>"
+Environment="SM_MLFLOW_TRACKING_ARN=<SM_MLFLOW_TRACKING_ARN_VALUE>"
+
+Restart=always
+
+[Install]
+WantedBy=multi-user.target
