@@ -8,6 +8,12 @@
     "react-dom": "^18.2.0",
     "react-scripts": "5.0.1"
   },
+  "overrides": {
+    "serialize-javascript": ">=6.0.2",
+    "nth-check": ">=2.0.1",
+    "postcss": ">=8.4.31",
+    "underscore": ">=1.13.7"
+  },
   "scripts": {
     "start": "react-scripts start",
     "build": "react-scripts build",
