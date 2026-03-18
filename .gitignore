@@ -20,6 +20,9 @@ cdk-outputs.json
 # But keep the pre-built React frontend assets (needed for S3 upload)
 !helpers/frontend/build/**
 
+# And keep the React source files (App.js, index.js, etc.)
+!helpers/frontend/src/**
+
 # TypeScript cache
 *.tsbuildinfo
 
