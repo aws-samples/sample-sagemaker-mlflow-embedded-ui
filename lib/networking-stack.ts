@@ -386,8 +386,14 @@ def cleanup_efs_and_security_groups(domain_name, vpc_id, stack_name):
         cleanup_vpc_enis(ec2_client, vpc_id)
         
         # Step 4: Clean up security groups in the VPC (except default)
+        # Retry multiple times because SGs may still be referenced by recently-deleted ENIs
         logger.info(f"Cleaning up security groups in VPC {vpc_id}")
-        cleanup_vpc_security_groups(ec2_client, vpc_id)
+        for sg_attempt in range(3):
+            remaining = cleanup_vpc_security_groups(ec2_client, vpc_id)
+            if remaining == 0:
+                break
+            logger.info(f"Security group cleanup pass {sg_attempt + 1}: {remaining} remaining, waiting 15s...")
+            time.sleep(15)
                 
     except Exception as e:
         logger.error(f"Error during cleanup: {str(e)}")
@@ -512,8 +518,8 @@ def cleanup_vpc_endpoints(ec2_client, vpc_id):
         logger.info(f"Initiated deletion of {len(endpoint_ids)} VPC endpoints")
         
         # Wait for endpoint ENIs to be released
-        logger.info("Waiting 30 seconds for VPC endpoint ENIs to be released...")
-        time.sleep(30)
+        logger.info("Waiting 45 seconds for VPC endpoint ENIs to be released...")
+        time.sleep(45)
         
         logger.info("VPC endpoint cleanup completed")
         
@@ -586,7 +592,7 @@ def cleanup_vpc_enis(ec2_client, vpc_id):
         # Don't raise - continue with other cleanup
 
 def cleanup_vpc_security_groups(ec2_client, vpc_id):
-    """Delete all non-default security groups in the VPC"""
+    """Delete all non-default security groups in the VPC. Returns count of remaining SGs."""
     try:
         logger.info(f"Starting security group cleanup for VPC {vpc_id}")
         
@@ -646,11 +652,14 @@ def cleanup_vpc_security_groups(ec2_client, vpc_id):
             logger.warning(f"Could not delete {len(security_groups_to_delete)} security groups after {max_attempts} attempts:")
             for sg_id, sg_name in security_groups_to_delete:
                 logger.warning(f"  - {sg_id} ({sg_name})")
+            return len(security_groups_to_delete)
         else:
             logger.info("All non-default security groups successfully deleted")
+            return 0
         
     except Exception as e:
         logger.error(f"Error cleaning up security groups in VPC {vpc_id}: {str(e)}")
+        return -1
         # Don't raise - continue with other cleanup
 
 def remove_security_group_rules(ec2_client, security_groups):
