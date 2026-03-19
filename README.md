@@ -6,34 +6,7 @@ The entire infrastructure is provisioned using AWS CDK in TypeScript, deploying 
 
 ## Architecture
 
-```
-                    ┌─────────────────────────────────────────────────┐
-                    │                    AWS Cloud                     │
-                    │                                                  │
-  Users ──HTTP──▶  │  ┌─────────┐    ┌──────────────────────────┐    │
-                    │  │   ALB   │───▶│   EC2 (Private Subnet)   │    │
-                    │  │ (Public)│    │                          │    │
-                    │  └─────────┘    │  ┌────────────────────┐  │    │
-                    │                 │  │   Flask Proxy       │  │    │
-                    │                 │  │   (SigV4 Signing)   │──┼────┼──▶ Serverless
-                    │                 │  └────────────────────┘  │    │    MLflow App
-                    │                 │  ┌────────────────────┐  │    │
-                    │                 │  │   React Frontend   │  │    │
-                    │                 │  │   (Static Build)   │  │    │
-                    │                 │  └────────────────────┘  │    │
-                    │                 └──────────────────────────┘    │
-                    │                                                  │
-                    │  ┌──────────────┐  ┌─────────────────────────┐  │
-                    │  │  SageMaker   │  │   S3 Buckets            │  │
-                    │  │  Domain      │  │   - MLflow Artifacts    │  │
-                    │  └──────────────┘  │   - Helper Scripts      │  │
-                    │                    └─────────────────────────┘  │
-                    │  ┌──────────────┐                                │
-                    │  │  Serverless  │                                │
-                    │  │  MLflow App  │                                │
-                    │  └──────────────┘                                │
-                    └─────────────────────────────────────────────────┘
-```
+![Architecture Diagram](Architecture%20Diagram.png)
 
 ## Prerequisites
 
