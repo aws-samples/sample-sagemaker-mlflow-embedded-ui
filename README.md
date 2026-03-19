@@ -66,7 +66,22 @@ export CDK_DEFAULT_ACCOUNT=<your-aws-account-id>
 export CDK_DEFAULT_REGION=<your-aws-region>
 ```
 
-### 4. Run the deployment script
+If you want to deploy to a region other than `us-east-1`, also set these to override any default region in `~/.aws/config`:
+
+```bash
+export AWS_DEFAULT_REGION=<your-aws-region>
+export AWS_REGION=<your-aws-region>
+```
+
+> **Note:** If you previously deployed to a different region, delete the cached context file before redeploying: `rm cdk.context.json`
+
+### 4. Bootstrap CDK (one-time per account/region)
+
+```bash
+npx cdk bootstrap aws://<your-aws-account-id>/<your-aws-region>
+```
+
+### 5. Run the deployment script
 
 ```bash
 bash deploy.sh
@@ -79,7 +94,7 @@ This single script:
 
 Note the ALB URL from the output.
 
-### 5. Set up the application on EC2
+### 6. Set up the application on EC2
 
 Connect to the EC2 instance via AWS Systems Manager Session Manager, then run:
 
@@ -88,7 +103,7 @@ sudo bash /root/install_python13.sh
 sudo bash /root/setup_mlflow_proxy_app.sh
 ```
 
-### 6. Verify
+### 7. Verify
 
 Open the ALB URL in your browser. You should be redirected to `/app`, showing the React dashboard with the MLflow UI embedded in an iframe.
 
