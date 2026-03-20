@@ -6,7 +6,6 @@
 set -e
 
 STACK_PREFIX="sagemaker-infra"
-MLFLOW_APP_NAME="sagemaker-mlflow-app"
 REGION="${CDK_DEFAULT_REGION:-us-east-1}"
 
 echo "============================================"
@@ -46,12 +45,26 @@ for key, value in stack.items():
         break
 ")
 
-if [ -z "$MLFLOW_ROLE_ARN" ] || [ -z "$MLFLOW_BUCKET" ]; then
-  echo "ERROR: Could not extract MLflow role ARN or bucket name from CDK outputs."
+DOMAIN_ID=$(cat cdk-outputs.json | python3 -c "
+import json, sys
+data = json.load(sys.stdin)
+stack = data.get('${STACK_PREFIX}-domain', {})
+for key, value in stack.items():
+    if 'DomainId' in key:
+        print(value)
+        break
+")
+
+if [ -z "$MLFLOW_ROLE_ARN" ] || [ -z "$MLFLOW_BUCKET" ] || [ -z "$DOMAIN_ID" ]; then
+  echo "ERROR: Could not extract MLflow role ARN, bucket name, or domain ID from CDK outputs."
   echo "Check cdk-outputs.json for the correct output keys."
   exit 1
 fi
 
+MLFLOW_APP_NAME="mlflow-app-${DOMAIN_ID}"
+
+echo "  Domain ID:       $DOMAIN_ID"
+echo "  MLflow App Name: $MLFLOW_APP_NAME"
 echo "  MLflow Role ARN: $MLFLOW_ROLE_ARN"
 echo "  MLflow Bucket:   $MLFLOW_BUCKET"
 echo ""

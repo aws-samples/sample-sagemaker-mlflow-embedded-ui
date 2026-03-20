@@ -7,7 +7,6 @@
 set -e
 
 STACK_PREFIX="sagemaker-infra"
-MLFLOW_APP_NAME="sagemaker-mlflow-app"
 REGION="${CDK_DEFAULT_REGION:-us-east-1}"
 
 echo "============================================"
@@ -28,6 +27,25 @@ read -p "Are you sure you want to proceed? (yes/no): " CONFIRM
 if [ "$CONFIRM" != "yes" ]; then
   echo "Cleanup cancelled."
   exit 0
+fi
+echo ""
+
+# Derive MLflow App name from SageMaker Domain ID
+echo "Resolving MLflow App name from SageMaker Domain stack..."
+DOMAIN_ID=$(aws cloudformation describe-stacks \
+  --stack-name "${STACK_PREFIX}-domain" \
+  --region "$REGION" \
+  --query "Stacks[0].Outputs[?OutputKey=='DomainId'].OutputValue" \
+  --output text 2>/dev/null || true)
+
+if [ -n "$DOMAIN_ID" ] && [ "$DOMAIN_ID" != "None" ]; then
+  MLFLOW_APP_NAME="mlflow-app-${DOMAIN_ID}"
+  echo "  Domain ID: $DOMAIN_ID"
+  echo "  MLflow App Name: $MLFLOW_APP_NAME"
+else
+  echo "  WARNING: Could not resolve Domain ID from stack outputs."
+  echo "  Falling back to legacy app name 'sagemaker-mlflow-app'."
+  MLFLOW_APP_NAME="sagemaker-mlflow-app"
 fi
 echo ""
 
