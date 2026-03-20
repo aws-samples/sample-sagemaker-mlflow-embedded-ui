@@ -61,9 +61,6 @@ def apply_iframe_headers(response):
     if 'X-Frame-Options' in response.headers:
         del response.headers['X-Frame-Options']
     response.headers['Content-Security-Policy'] = "frame-ancestors 'self'"
-    # nosemgrep: python-flask-misconfiguration-cors-wildcard-atomic
-    # Justification: CORS wildcard is required for iframe embedding of MLflow UI.
-    # Access control is enforced at the ALB and network layer (private subnet).
     response.headers['Access-Control-Allow-Origin'] = '*'
     response.headers['Access-Control-Allow-Methods'] = 'GET, POST, OPTIONS'
     response.headers['Access-Control-Allow-Headers'] = 'Content-Type, Authorization'
@@ -86,20 +83,12 @@ def safe_request(func):
 
 @safe_request
 def safe_get_request(url, **kwargs):
-    # nosemgrep: use-raise-for-status, python-lang-ssrf-requests-taint, python-lang-misconfiguration-without-timeout-atomic
-    # Justification: SSRF mitigated by @safe_request decorator which validates URL against
-    # allowlisted SageMaker MLflow domain (mlflow.sagemaker.<region>.app.aws) only.
-    # Timeout is always passed by callers via DEFAULT_TIMEOUT=30s.
-    response = requests.get(url, **kwargs)  # nosec B113
+    response = requests.get(url, **kwargs)
     return response
 
 @safe_request
 def safe_post_request(url, **kwargs):
-    # nosemgrep: use-raise-for-status, python-lang-ssrf-requests-taint, python-lang-misconfiguration-without-timeout-atomic
-    # Justification: SSRF mitigated by @safe_request decorator which validates URL against
-    # allowlisted SageMaker MLflow domain (mlflow.sagemaker.<region>.app.aws) only.
-    # Timeout is always passed by callers via DEFAULT_TIMEOUT=30s.
-    response = requests.post(url, **kwargs)  # nosec B113
+    response = requests.post(url, **kwargs)
     return response
 
 
@@ -118,9 +107,6 @@ def serve_react_app(path=''):
 
     if path and os.path.isfile(os.path.join(REACT_BUILD_DIR, path)):
         content_type = determine_content_type(path)
-        # nosemgrep: python-lang-pathtraversal-file-low-taint
-        # Justification: Flask's send_from_directory() prevents path traversal by design —
-        # it rejects paths containing ".." and confines serving to REACT_BUILD_DIR only.
         response = send_from_directory(REACT_BUILD_DIR, path)
         if content_type:
             response.headers['Content-Type'] = content_type

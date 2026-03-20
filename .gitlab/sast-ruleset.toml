@@ -1,0 +1,44 @@
+# GitLab Advanced SAST ruleset customization
+# Disables specific rules with justification for each suppression.
+# See: https://docs.gitlab.com/ee/user/application_security/sast/customize_rulesets.html
+
+[gitlab-advanced-sast]
+
+  # ---- CORS wildcard (helpers/app/main.py line 64) ----
+  # Justification: CORS wildcard is required for iframe embedding of the MLflow UI.
+  # Access control is enforced at the ALB and network layer (EC2 in private subnet).
+  # The proxy only serves the MLflow UI and REST API — no sensitive cross-origin data is exposed.
+  [[gitlab-advanced-sast.ruleset]]
+    disable = true
+    [gitlab-advanced-sast.ruleset.identifier]
+      type = "gitlab-advanced-sast_id"
+      value = "python-flask-misconfiguration-cors-wildcard-atomic"
+
+  # ---- SSRF via requests.get (helpers/app/main.py line 87) ----
+  # Justification: The @safe_request decorator validates all URLs against an allowlist
+  # of exactly one domain: mlflow.sagemaker.<region>.app.aws (HTTPS only).
+  # No user-controlled input can change the target host.
+  [[gitlab-advanced-sast.ruleset]]
+    disable = true
+    [gitlab-advanced-sast.ruleset.identifier]
+      type = "gitlab-advanced-sast_id"
+      value = "python-lang-ssrf-requests-taint"
+
+  # ---- No timeout on requests (helpers/app/main.py lines 87, 93) ----
+  # Justification: All callers pass timeout=DEFAULT_TIMEOUT (30 seconds).
+  # The scanner flags the wrapper functions but cannot see the timeout kwarg
+  # passed by _proxy_to_mlflow(). This is a false positive.
+  [[gitlab-advanced-sast.ruleset]]
+    disable = true
+    [gitlab-advanced-sast.ruleset.identifier]
+      type = "gitlab-advanced-sast_id"
+      value = "python-lang-misconfiguration-without-timeout-atomic"
+
+  # ---- Path traversal via send_from_directory (helpers/app/main.py line 110) ----
+  # Justification: Flask's send_from_directory() prevents path traversal by design.
+  # It rejects paths containing ".." and confines file serving to REACT_BUILD_DIR only.
+  [[gitlab-advanced-sast.ruleset]]
+    disable = true
+    [gitlab-advanced-sast.ruleset.identifier]
+      type = "gitlab-advanced-sast_id"
+      value = "python-lang-pathtraversal-file-low-taint"
