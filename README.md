@@ -148,7 +148,6 @@ This destroys all CDK stacks in the correct order and deletes the serverless MLf
 | MLflow REST API returns 403 | Check SigV4 service name is `sagemaker` in `aws_utils.py` |
 | Stack deletion fails | Check CloudWatch logs for the VPC cleanup Lambda function |
 
-For detailed documentation, see [APG_DRAFT.md](APG_DRAFT.md).
 
 ## Security Considerations
 
