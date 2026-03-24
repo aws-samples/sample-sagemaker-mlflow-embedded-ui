@@ -39,7 +39,6 @@ The entire infrastructure is provisioned using AWS CDK in TypeScript, deploying 
 │   └── mlflowproxy.service        # systemd service definition
 ├── deploy.sh                       # Automated deployment script
 ├── cleanup.sh                      # Automated teardown script
-└── APG_DRAFT.md                    # Detailed APG pattern documentation
 ```
 
 ## Deployment
