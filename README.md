@@ -157,3 +157,11 @@ This destroys all CDK stacks in the correct order and deletes the serverless MLf
 ## License
 
 This project is licensed under the MIT-0 License. See the LICENSE file for details.
+
+## Contributors
+
+This project was developed and maintained by:
+
+- **Manish Garg**
+- **Ashish Bhatt**
+- **Ram Yennapusa**
